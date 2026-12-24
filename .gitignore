@@ -47,3 +47,7 @@ cython_debug/
 
 # Windows specific files
 Thumbs.db
+
+# Mahjong specific files
+spiele/
+experiment/
