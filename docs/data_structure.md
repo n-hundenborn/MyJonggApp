@@ -1,177 +1,179 @@
-# Datenstruktur Dokumentation
+# Logical data model
 
-## Übersicht
+[Documentation entry point](README.md) · [Glossary](product-and-domain.md#DOMAIN-TERMS)
 
-Dieses Dokument beschreibt die Datenstruktur bestehend aus drei Tabellen mit unterschiedlichen Granularitäten: Runden-Metadaten, Spiel-Metadaten und Spiel-Punkteverteilung.
+This is the canonical data-model document. Logical records do not require a
+database. Physical Excel layouts are defined only in
+[Excel compatibility](excel-compatibility.md).
 
-## Tabellenstruktur
+<a id="MODEL-LIVE"></a>
+## MODEL-LIVE
 
-### 1. Runden-Metadaten (Runden-Ebene)
+**Verified current behavior; source-only, with scoring/export execution checks.**
 
-**Granularität**: Eine Zeile pro Runde  
-**Eindeutiger Schlüssel**: `runden_id`
+| Entity / field | Type and initial value | Meaning / lifecycle |
+| --- | --- | --- |
+| Session.players | Ordered list, initially empty | Four players after setup; East through North |
+| Session.plays | Ordered list, initially empty | Submitted plays, including a play currently awaiting summary confirmation |
+| Session.active_wind | Wind, East | Progresses only on confirmation |
+| Session.folder | Path, absent | Recording and analysis folder; retained on reset |
+| Session.start_time | Offset-aware timestamp, absent | Captured at setup submission |
+| Session.end_time | Offset-aware timestamp, absent | Captured at terminal summary confirmation |
+| Session.export_rows | Derived table, initially absent | Recreated from play history for end/save/final screens |
+| Session.next_play_number | Integer, derived | `length(plays) + 1`; UI summary subtracts one |
+| Player.name | String | Trimmed on setup, otherwise not normalized |
+| Player.wind | Wind | Fixed per session |
+| Player.total | Integer points, 0 | Accumulated settlement deltas |
+| Play.active_wind | Wind | Snapshot of the active wind when submitted |
+| Play.winner | Wind | Selected winner |
+| Play.scores | List of four scores | Each references a session player |
+| Play.start_time | Offset-aware timestamp | Captured during score processing, not when play/entry begins |
+| Play.end_time | Offset-aware timestamp, absent until confirmation | Captured by summary confirmation |
+| Score.player | Player reference | The player at the input wind |
+| Score.gross | Integer points | Entered base points |
+| Score.doublings | Integer, default 0 | Entered exponent |
+| Score.calculated | Derived integer points | [SCORE-CALCULATED](scoring-rules.md#SCORE-CALCULATED) |
+| Score.delta | Integer points, absent before calculation | Signed settlement; applied once on submission |
 
-| Spaltenname | Typ | Beschreibung |
-|-------------|------|-------------|
-| `runden_id` | Primärschlüssel | Eindeutiger Bezeichner für jede Runde |
-| `dateiname` | String | Zugehöriger Dateiname |
-| `rundenstart` | DateTime | Startzeitpunkt der Runde |
-| `rundenende` | DateTime | Endzeitpunkt der Runde |
-| `rundendauer` | Dauer | Gesamtdauer der Runde |
-| `'rundendauer_text'` | Dauer | Gesamtdauer der Runde formatiert |
-| `spieler_osten` | String | Name des Ost-Spielers |
-| `siegerpunkte_osten` | Integer | Gesamtpunkte des Ost-Spielers |
-| `spieler_sueden` | String | Name des Süd-Spielers |
-| `siegerpunkte_sueden` | Integer | Gesamtpunkte des Süd-Spielers |
-| `spieler_westen` | String | Name des Westen-Spielers |
-| `siegerpunkte_westen` | Integer | Gesamtpunkte des Westen-Spielers |
-| `spieler_norden` | String | Name des Nord-Spielers |
-| `siegerpunkte_norden` | Integer | Gesamtpunkte des Nord-Spielers |
+Player identity and its name-only export discrepancy are defined in
+[DOMAIN-IDENTITY](product-and-domain.md#DOMAIN-IDENTITY). There is no persisted
+live-state snapshot or reload path.
 
-**Beziehungen**:
-- Eine Runde enthält mehrere Spiele (1:N mit Spiel-Metadaten)
+<a id="MODEL-PERSISTED"></a>
+## MODEL-PERSISTED
 
----
+**Required preserved behavior.** One normally completed saved session contains:
 
-### 2. Spiel-Metadaten (Spiel-Ebene)
+- One metadata row: session start/end, integer duration in seconds, readable
+  duration text.
+- Four rows per submitted play: one-based play number, active wind, winner,
+  player name, player wind, gross points, doubling count, calculated points,
+  settlement delta, session-local running total and competition rank.
+- Current export additionally repeats play start/end strings on each of the
+  four rows of a play. Historical files lack these columns.
+- Four final-standings rows from the last play: player wind, name, cumulative
+  score and rank, sorted by rank.
 
-**Granularität**: Eine Zeile pro Spiel  
-**Eindeutiger Schlüssel**: `runden_id` + `spiel_index`
+Names and winds are text; score/rank/index/duration fields are numeric values,
+not locale-formatted strings. Negative deltas and cumulative scores are valid.
+Rank, calculated points and running totals are persisted derived values,
+not independent inputs. Placement points and analysis session IDs are not
+persisted workbook columns.
 
-| Spaltenname | Typ | Beschreibung |
-|-------------|------|-------------|
-| `runden_id` | Fremdschlüssel | Referenziert Runden-Metadaten |
-| `spiel_index` | Integer | Fortlaufende Spielnummer innerhalb der Runde |
-| `wind_des_spiels` | String | Führer für dieses Spiel (Ost, Süd, westen, Nord) |
-| `gewinner_wind` | String | Wind des Gewinners (Ost, Süd, westen, Nord) |
-| `spielstart` | DateTime | Startzeitpunkt des Spiels |
-| `spielende` | DateTime | Endzeitpunkt des Spiels |
+<a id="MODEL-ANALYSIS"></a>
+## MODEL-ANALYSIS
 
-**Beziehungen**:
-- Mehrere Spiele pro Runde (N:1 mit Runden-Metadaten)
-- Ein Spiel hat mehrere Punkteverteilungen (1:N mit Spiel-Punkteverteilung)
+**Verified current behavior; execution-verified historical transformation.**
 
----
+The analyzer creates three tables, at different granularities. The field names
+below are the normalized contract and must not be confused with the UI's
+“round” terminology.
 
-### 3. Spiel-Punkteverteilung (Spiel-Spieler-Ebene)
+### Session metadata (`df_rounds`)
 
-**Granularität**: Eine Zeile pro Spieler pro Spiel  
-**Eindeutiger Schlüssel**: `runden_id` + `spiel_index` + `spieler`
+One row per valid input workbook's metadata row; valid exports have one row.
 
-| Spaltenname | Typ | Beschreibung |
-|-------------|------|-------------|
-| `runden_id` | Fremdschlüssel | Referenziert Runden-Metadaten |
-| `spiel_index` | Integer | Fortlaufende Spielnummer innerhalb der Runde |
-| `spieler` | String | Spielername |
-| `spieler_wind` | String | Wind des Spielers (Ost, Süd, West, Nord) |
-| `punkte_brutto` | Integer | Bruttopunkte vor Verdopplungen |
-| `verdopplungen` | Integer | Anzahl der Verdopplungen |
-| `punkte_netto` | Integer | Nettopunkte nach Verdopplungen |
-| `punkte_delta` | Integer | Punkteveränderung für diesen Spieler in diesem Spiel |
-| `punktestand` | Integer | Kumulierter Punktestand des Spielers nach diesem Spiel |
-| `rang` | Integer | Rang des Spielers nach diesem Spiel |
+| Field | Type / units | Meaning |
+| --- | --- | --- |
+| `runden_id` | String, 8 hex characters currently | Filename-stem hash; intended session join key |
+| `dateiname` | String | Filename stem, without extension |
+| `rundenstart` | Source timestamp value | Session start, copied without current importer date parsing |
+| `rundenende` | Source timestamp value | Session end |
+| `rundendauer` | Integer seconds in valid files | Persisted elapsed session time |
+| `rundendauer_text` | String | Persisted readable duration |
+| `spieler_osten`, `spieler_sueden`, `spieler_westen`, `spieler_norden` | Strings | Names from final standings at each fixed wind |
+| `siegerpunkte_osten`, `siegerpunkte_sueden`, `siegerpunkte_westen`, `siegerpunkte_norden` | Integers, placement points | Award from each final standings rank |
 
-**Beziehungen**:
-- Mehrere Zeilen pro Spiel (N:1 mit Spiel-Metadaten)
-- Mehrere Zeilen pro Runde (N:1 mit Runden-Metadaten)
+The importer assigns player and award columns while iterating final standings.
+Repeated rows for a wind overwrite earlier values. Missing winds can leave
+required columns absent and fail selection. It does not validate one metadata
+row, valid durations or unique IDs.
 
----
+### Play metadata (`df_games`)
 
-## Entity-Relationship-Diagramm
+Intended key `(runden_id, spiel_index)` and one row per play.
 
+| Field | Type / units | Meaning |
+| --- | --- | --- |
+| `runden_id` | String | Parent session |
+| `spiel_index` | Integer, one-based | Session-local play number |
+| `wind_des_spiels` | Wind string | Active wind for that play |
+| `gewinner_wind` | Wind string | Selected winner |
+| `spielstart` | Source timestamp value | Current historical importer copies session start to every play |
+| `spielende` | Source timestamp value | Current historical importer copies session end to every play |
+
+Rows are deduplicated by the complete triple `(spiel_index, wind_des_spiels,
+gewinner_wind)` before attaching the session ID. Conflicting values for one
+play index create multiple rows rather than a validation error. Joining those
+rows to scores can multiply metric observations.
+
+Historical `spielstart`/`spielende` are **session-bound copies**, not measured
+play times. Current 13-column exports contain processing-to-confirmation
+times, but the current importer cannot normalize that layout.
+
+### Player-play distribution (`df_points`)
+
+Intended key `(runden_id, spiel_index, player identity)`. Existing prose used
+name as the last key; for valid unique names it is equivalent to player wind.
+Do not claim uniqueness when duplicate names are accepted.
+
+| Field | Type / units | Meaning |
+| --- | --- | --- |
+| `runden_id` | String | Parent session |
+| `spiel_index` | Integer, one-based | Parent play |
+| `spieler` | String | Name used for cross-session grouping |
+| `spieler_wind` | Wind string | Fixed player wind in that session |
+| `punkte_brutto` | Integer points | Gross points |
+| `verdopplungen` | Integer | Doubling exponent |
+| `punkte_netto` | Integer points | Calculated points before settlements |
+| `punkte_delta` | Signed integer points | Settlement delta |
+| `punktestand` | Signed integer points | Session-local cumulative score after the play |
+| `rang` | Integer 1 through 4 | Competition rank after the play |
+
+Rows retain input order; they are not deduplicated or recalculated on import.
+All active aggregate metrics use these saved values, not regenerated scoring.
+Proposed validation should report contradictions, not silently rewrite history.
+
+<a id="MODEL-RELATIONSHIPS"></a>
+## MODEL-RELATIONSHIPS
+
+```mermaid
+erDiagram
+    SESSION ||--|{ PLAYER : assigns_fixed_winds
+    SESSION ||--o{ PLAY : contains_in_order
+    PLAY ||--|{ PLAYER_PLAY : records_four_scores
+    PLAYER ||--o{ PLAYER_PLAY : receives_settlements
+    SESSION ||--o| WORKBOOK : exports_on_save
 ```
-┌─────────────────────────────┐
-│   Runden-Metadaten          │
-│  (runden_id)                │
-│  - dateiname                │
-│  - rundenstart              │
-│  - rundenende               │
-│  - rundendauer              │
-│  - spieler_osten            │
-│  - siegerpunkte_osten       │
-│  - ...                      │
-└───────────┬─────────────────┘
-            │ 1
-            │
-            │ N
-┌───────────┴─────────────────┐
-│   Spiel-Metadaten           │
-│  (runden_id +               │
-│   spiel_index)              │
-│  - wind_des_spiels          │
-│  - gewinner_wind            │
-│  - spielstart               │
-│  - spielende                │
-└───────────┬─────────────────┘
-            │ 1
-            │
-            │ N
-┌───────────┴─────────────────┐
-│  Spiel-Punktevert.          │
-│  (runden_id +               │
-│   spiel_index + spieler)    │
-│  - spieler_wind             │
-│  - punkte_brutto            │
-│  - verdopplungen            │
-│  - punkte_netto             │
-│  - punkte_delta             │
-│  - punktestand              │
-│  - rang                     │
-└─────────────────────────────┘
-```
 
-## Datenhierarchie
+A live session can have zero plays; a normally completed workbook has at least
+four. Each play has four player-play records, sharing play metadata. Analysis
+session IDs join metadata to plays and player-play records; no persisted global
+player identity exists. The session-wide wind-to-player mapping is fixed.
 
-```
-Runde (runden_id)
-  └── Spiel 1 (spiel_index = 1)
-      ├── Spieler A (Ost): punkte_delta, punktestand, rang
-      ├── Spieler B (Süd): punkte_delta, punktestand, rang
-      ├── Spieler C (West): punkte_delta, punktestand, rang
-      └── Spieler D (Nord): punkte_delta, punktestand, rang
-  └── Spiel 2 (spiel_index = 2)
-      ├── Spieler A (Ost): punkte_delta, punktestand, rang
-      ├── Spieler B (Süd): punkte_delta, punktestand, rang
-      ├── Spieler C (West): punkte_delta, punktestand, rang
-      └── Spieler D (Nord): punkte_delta, punktestand, rang
-  └── Spiel N (spiel_index = N)
-      └── ...
-```
+<a id="MODEL-TIME-AND-NULLS"></a>
+## MODEL-TIME-AND-NULLS
 
-## Wichtige Beziehungen
+**Verified current behavior; source-only except historical value types.**
 
-1. **Runde → Spiel**: Eins-zu-Viele
-   - Jede Runde (`runden_id`) enthält mehrere Spiele
-   - Jedes Spiel wird durch `runden_id` + `spiel_index` identifiziert
+- Current live times are captured with the system's local UTC offset and
+  serialized as ISO 8601 strings, including the offset and available fractional
+  seconds. Workbook cells are text, not Excel timezone-aware date cells.
+- Duration is `int((session_end - session_start).total_seconds())`.
+  The exporter writes `Hh Mm Ss` text, e.g. `1h 1m 1s` for 3,661 seconds.
+  This includes entry, review and pauses, but excludes folder/setup time
+  before submitting names and time spent saving after completion.
+- If either session endpoint is missing, all four metadata values are blank.
+  If a play endpoint is missing, that play's corresponding export field is
+  blank. Completed normal flows set the endpoints.
+- Valid completed files require numeric score fields and valid winds.
+  Current import does not explicitly enforce non-nullness, integer types,
+  chronology, rank consistency or zero-sum totals. Blank spreadsheet cells
+  typically become missing values on loading.
+- Recommended target handling distinguishes unknown historical play times from
+  genuine endpoints, parses instants with offsets for ordering, and reports
+  invalid values. This is not current importer behavior.
 
-2. **Spiel → Punkteverteilung**: Eins-zu-Viele
-   - Jedes Spiel hat mehrere Punkteeinträge (typischerweise einen pro Spieler)
-   - Jeder Punkteeintrag wird durch `runden_id` + `spiel_index` + `spieler` identifiziert
-
-3. **Runde → Punkteverteilung**: Eins-zu-Viele (indirekt)
-   - Über die Spiel-Beziehung
-
-## Beispieldaten
-
-### Runden-Metadaten
-| runden_id | dateiname | rundenstart | rundenende | rundendauer | spieler_osten | siegerpunkte_osten |
-|-----------|----------|------------|----------|----------|-------------|-------------------|
-| R001 | game_2025_01.txt | 2025-01-15 14:00 | 2025-01-15 16:30 | 02:30:00 | Alice | 45000 |
-
-### Spiel-Metadaten
-| runden_id | spiel_index | wind_des_spiels | gewinner_wind | spielstart | spielende |
-|-----------|-----------|---------------|--------|------------|----------|
-| R001 | 1 | Ost | Ost | 2025-01-15 14:00 | 2025-01-15 14:20 |
-| R001 | 2 | Ost | Süd | 2025-01-15 14:22 | 2025-01-15 14:45 |
-
-### Spiel-Punkteverteilung
-| runden_id | spiel_index | wind_des_spiels | gewinner_wind | spieler | spieler_wind | punkte_brutto | verdopplungen | punkte_netto | punkte_delta | punktestand | rang |
-|-----------|-------------|-----------------|---------------|---------|--------------|---------------|---------------|--------------|--------------|-------------|------|
-| R001 | 1 | Ost | Ost | Alice | Ost | 4000 | 1 | 8000 | 8000 | 33000 | 1 |
-| R001 | 1 | Ost | Ost | Bob | Süd | 1000 | 1 | -2000 | -2000 | 23000 | 3 |
-| R001 | 1 | Ost | Ost | Carol | West | 1500 | 1 | -3000 | -3000 | 22000 | 4 |
-| R001 | 1 | Ost | Ost | Dave | Nord | 1500 | 1 | -3000 | -3000 | 25000 | 2 |
-| R001 | 2 | Ost | Süd | Alice | Ost | 500 | 0 | -1000 | -1000 | 32000 | 1 |
-| R001 | 2 | Ost | Süd | Bob | Süd | 2500 | 1 | 5000 | 5000 | 28000 | 2 |
-| R001 | 2 | Ost | Süd | Carol | West | 1000 | 1 | -2000 | -2000 | 20000 | 4 |
-| R001 | 2 | Ost | Süd | Dave | Nord | 1000 | 1 | -2000 | -2000 | 23000 | 3 |
+Additional transient analysis fields include `continuous_game_index`,
+`cumulative_points`, `final_spiel_index`, and per-session leader sums.
+They are defined by their [metrics](analytics.md) and are not workbook fields.
