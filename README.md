@@ -8,6 +8,10 @@ See the [agent-ready behavioral specification](docs/README.md) for application
 flows, scoring rules, the data model, Excel compatibility, analytics, and
 rebuild acceptance scenarios.
 
+See the [desktop migration plan](plan.md) for completed work, remaining
+acceptance gates, and prioritized next steps. The legacy application remains
+the default until release acceptance passes.
+
 ## 📥 Download Pre-Built Executables
 
 **Don't want to build from source?** Download ready-to-run executables from the [Releases page](../../releases).

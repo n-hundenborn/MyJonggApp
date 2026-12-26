@@ -4,8 +4,9 @@ This directory contains the independent Electron application. Its recording
 journey supports folder selection, four-player setup, score submission and
 confirmation, standings, completion, explicit Excel saving, and restart. The
 legacy Python application remains the default until the packaged replacement
-passes the acceptance gates in the migration plan. Player names from successfully
-saved sessions are suggested in setup and can be cleared there. The dashboard
+passes the acceptance gates in the [migration plan](../plan.md). Player names
+from successfully saved sessions are suggested in setup with keyboard-selectable,
+case-insensitive prefix matching, and can be cleared there. The dashboard
 imports recordings from the selected folder, reports loaded/rejected files, and
 renders eight interactive charts. It can generate and explicitly open an
 offline HTML report that embeds its chart runtime.
@@ -40,8 +41,8 @@ The main process owns session state and exposes it through a narrow preload
 API. IPC inputs are runtime-validated, score integers cross the boundary as
 decimal strings, and failures return explicit error results. Selected folders
 are persisted atomically in OS app-data; the default recording directory is
-`Documents/MyJongg`. Folder discovery runs in an Electron utility process and
-reports progress and failures to the renderer.
+`Documents/MyJongg`. Folder discovery, workbook import/export, and analytics
+run in Electron utility processes and report progress and failures to the renderer.
 
 The pure analytics core consumes validated imported workbook records and uses
 their saved score values. It orders timelines by offset-aware session starts,

@@ -72,6 +72,10 @@ export function App(): React.JSX.Element {
   const [savedPath, setSavedPath] = useState<string>()
   const [saveWarning, setSaveWarning] = useState<string>()
   const [recentNames, setRecentNames] = useState<readonly RecentName[]>([])
+  const [focusedNameIndex, setFocusedNameIndex] = useState<number | null>(null)
+  const [activeNameSuggestion, setActiveNameSuggestion] = useState<
+    number | null
+  >(null)
   const [analysis, setAnalysis] = useState<FolderAnalysisResult>()
   const [generatedPath, setGeneratedPath] = useState<string>()
   const [openStatus, setOpenStatus] = useState<string>()
@@ -124,7 +128,12 @@ export function App(): React.JSX.Element {
   useEffect(
     () =>
       window.desktop.onJobProgress(({ operation, message }) => {
-        if (operation === 'import-workbooks') setJobProgress(message)
+        if (
+          operation === 'import-workbooks' ||
+          operation === 'calculate-analytics'
+        ) {
+          setJobProgress(message)
+        }
       }),
     [],
   )
@@ -286,11 +295,49 @@ export function App(): React.JSX.Element {
     })
   }
 
+  function selectRecentName(index: number, name: string): void {
+    setNames((current) => {
+      const next: FourNames = [...current]
+      next[index] = name
+      return next
+    })
+    setFocusedNameIndex(null)
+    setActiveNameSuggestion(null)
+  }
+
   function onNameKeyDown(
     event: KeyboardEvent<HTMLInputElement>,
     index: number,
+    suggestions: readonly RecentName[],
   ): void {
+    if (event.key === 'ArrowDown' && suggestions.length > 0) {
+      event.preventDefault()
+      setFocusedNameIndex(index)
+      setActiveNameSuggestion((current) =>
+        current === null ? 0 : Math.min(current + 1, suggestions.length - 1),
+      )
+      return
+    }
+    if (event.key === 'ArrowUp' && suggestions.length > 0) {
+      event.preventDefault()
+      setFocusedNameIndex(index)
+      setActiveNameSuggestion((current) =>
+        current === null ? suggestions.length - 1 : Math.max(current - 1, 0),
+      )
+      return
+    }
+    if (event.key === 'Escape') {
+      setFocusedNameIndex(null)
+      setActiveNameSuggestion(null)
+      return
+    }
     if (event.key !== 'Enter') return
+    const selected = suggestions[activeNameSuggestion ?? -1]
+    if (focusedNameIndex === index && selected) {
+      event.preventDefault()
+      selectRecentName(index, selected.name)
+      return
+    }
     event.preventDefault()
     if (index === 3) {
       event.currentTarget.form?.requestSubmit()
@@ -492,43 +539,88 @@ export function App(): React.JSX.Element {
               Die Sitzplätze werden in fester Wind-Reihenfolge vergeben.
             </p>
             <form className="form-card" onSubmit={startSession}>
-              {WINDS.map((wind, index) => (
-                <label className="name-field" key={wind}>
-                  <span className="wind-pill">{WIND_NAMES[wind]}</span>
-                  <span className="sr-only">
-                    {WIND_NAMES[wind]}-Spielername
-                  </span>
-                  <input
-                    list={`recent-names-${index}`}
-                    ref={(element) => {
-                      nameRefs.current[index] = element
-                    }}
-                    value={names[index]}
-                    onChange={(event) =>
-                      setNames((current) => {
-                        const next: FourNames = [...current]
-                        next[index] = event.target.value
-                        return next
-                      })
-                    }
-                    onKeyDown={(event) => onNameKeyDown(event, index)}
-                    placeholder={`${WIND_NAMES[wind]}-Spieler`}
-                    autoComplete="off"
-                    maxLength={80}
-                  />
-                  <datalist id={`recent-names-${index}`}>
-                    {recentNames
-                      .filter(({ name }) =>
-                        name
-                          .toLowerCase()
-                          .startsWith((names[index] ?? '').toLowerCase()),
-                      )
-                      .map(({ name }) => (
-                        <option key={name} value={name} />
-                      ))}
-                  </datalist>
-                </label>
-              ))}
+              {WINDS.map((wind, index) => {
+                const suggestions = recentNames.filter(({ name }) =>
+                  name
+                    .toLowerCase()
+                    .startsWith((names[index] ?? '').toLowerCase()),
+                )
+                const listId = `recent-names-${index}`
+                const listOpen =
+                  focusedNameIndex === index && suggestions.length > 0
+                return (
+                  <div className="name-field" key={wind}>
+                    <span className="wind-pill">{WIND_NAMES[wind]}</span>
+                    <span className="sr-only">
+                      {WIND_NAMES[wind]}-Spielername
+                    </span>
+                    <input
+                      id={`player-name-${index}`}
+                      ref={(element) => {
+                        nameRefs.current[index] = element
+                      }}
+                      value={names[index]}
+                      role="combobox"
+                      aria-label={`${WIND_NAMES[wind]}-Spielername`}
+                      aria-autocomplete="list"
+                      aria-expanded={listOpen}
+                      aria-controls={listId}
+                      aria-activedescendant={
+                        listOpen && activeNameSuggestion !== null
+                          ? `${listId}-${activeNameSuggestion}`
+                          : undefined
+                      }
+                      onFocus={() => {
+                        setFocusedNameIndex(index)
+                        setActiveNameSuggestion(null)
+                      }}
+                      onBlur={() => {
+                        setFocusedNameIndex((current) =>
+                          current === index ? null : current,
+                        )
+                        setActiveNameSuggestion(null)
+                      }}
+                      onChange={(event) => {
+                        setFocusedNameIndex(index)
+                        setActiveNameSuggestion(null)
+                        setNames((current) => {
+                          const next: FourNames = [...current]
+                          next[index] = event.target.value
+                          return next
+                        })
+                      }}
+                      onKeyDown={(event) =>
+                        onNameKeyDown(event, index, suggestions)
+                      }
+                      placeholder={`${WIND_NAMES[wind]}-Spieler`}
+                      autoComplete="off"
+                      maxLength={80}
+                    />
+                    <ul
+                      id={listId}
+                      className="name-suggestions"
+                      role="listbox"
+                      hidden={!listOpen}
+                    >
+                      {listOpen &&
+                        suggestions.map(({ name }, suggestionIndex) => (
+                          <li
+                            id={`${listId}-${suggestionIndex}`}
+                            key={name}
+                            role="option"
+                            aria-selected={
+                              activeNameSuggestion === suggestionIndex
+                            }
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => selectRecentName(index, name)}
+                          >
+                            {name}
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                )
+              })}
               <p className="helper-text">
                 Leere Felder erhalten automatisch einen Spielernamen.
               </p>

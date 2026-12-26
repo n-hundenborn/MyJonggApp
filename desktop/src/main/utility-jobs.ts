@@ -6,6 +6,7 @@ import {
   type UtilityJobRequest,
   type UtilityJobResponse,
 } from '../shared/job-protocol'
+import type { AnalyticsJobResult } from '../shared/analytics-contract'
 import type {
   CompletedSessionExport,
   WorkbookExportResult,
@@ -87,6 +88,25 @@ export class UtilityJobs {
     }
     return this.run(request, onProgress).then((response) => {
       if (response.operation !== 'export-workbook') {
+        throw new Error(
+          'Utility job returned a result for the wrong operation.',
+        )
+      }
+      return response.result
+    })
+  }
+
+  calculateAnalytics(
+    sessions: WorkbookImportReport['loaded'],
+    onProgress?: UtilityJobProgressListener,
+  ): Promise<AnalyticsJobResult> {
+    const request: UtilityJobRequest = {
+      id: randomUUID(),
+      operation: 'calculate-analytics',
+      sessions,
+    }
+    return this.run(request, onProgress).then((response) => {
+      if (response.operation !== 'calculate-analytics') {
         throw new Error(
           'Utility job returned a result for the wrong operation.',
         )

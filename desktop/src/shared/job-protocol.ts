@@ -1,9 +1,12 @@
 import { z } from 'zod'
+import { analyticsJobResultSchema } from './analytics-contract'
 import {
   completedSessionExportSchema,
+  importedWorkbookSchema,
   workbookExportResultSchema,
   workbookImportReportSchema,
   type CompletedSessionExport,
+  type WorkbookImportReport,
 } from './workbook-contract'
 
 export const utilityJobRequestSchema = z.discriminatedUnion('operation', [
@@ -28,6 +31,13 @@ export const utilityJobRequestSchema = z.discriminatedUnion('operation', [
       folder: z.string(),
       fileName: z.string(),
       session: completedSessionExportSchema,
+    })
+    .strict(),
+  z
+    .object({
+      id: z.string().uuid(),
+      operation: z.literal('calculate-analytics'),
+      sessions: z.array(importedWorkbookSchema),
     })
     .strict(),
 ])
@@ -67,6 +77,14 @@ export const utilityJobResponseSchema = z.union([
   z
     .object({
       id: z.string().uuid(),
+      type: z.literal('success'),
+      operation: z.literal('calculate-analytics'),
+      result: analyticsJobResultSchema,
+    })
+    .strict(),
+  z
+    .object({
+      id: z.string().uuid(),
       type: z.literal('failure'),
       message: z.string(),
     })
@@ -80,6 +98,7 @@ export const utilityJobProgressSchema = z
       'list-workbook-candidates',
       'import-workbooks',
       'export-workbook',
+      'calculate-analytics',
     ]),
     message: z.string(),
   })
@@ -102,6 +121,11 @@ export type UtilityJobRequest =
       readonly folder: string
       readonly fileName: string
       readonly session: CompletedSessionExport
+    }
+  | {
+      readonly id: string
+      readonly operation: 'calculate-analytics'
+      readonly sessions: WorkbookImportReport['loaded']
     }
 export type UtilityJobResponse = z.infer<typeof utilityJobResponseSchema>
 export type UtilityJobProgress = z.infer<typeof utilityJobProgressSchema>

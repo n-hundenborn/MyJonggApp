@@ -45,12 +45,22 @@ class FakeUtilityProcess extends EventEmitter {
             operation: request.operation,
             report: { loaded: [], rejected: [], unsupported: [] },
           })
-        } else {
+        } else if (request.operation === 'export-workbook') {
           this.emit('message', {
             id: request.id,
             type: 'success',
             operation: request.operation,
             result: { path: '/recordings/session.xlsx', warning: null },
+          })
+        } else {
+          this.emit('message', {
+            id: request.id,
+            type: 'success',
+            operation: request.operation,
+            result: {
+              status: 'blocked',
+              message: 'No valid workbooks are available for analysis.',
+            },
           })
         }
       }
@@ -100,6 +110,17 @@ describe('utility-process jobs', () => {
     ).importWorkbooks('/recordings')
 
     expect(report).toEqual({ loaded: [], rejected: [], unsupported: [] })
+  })
+
+  it('runs analytics in a utility process and returns explicit blockers', async () => {
+    const result = await createRunner(
+      new FakeUtilityProcess('success'),
+    ).calculateAnalytics([])
+
+    expect(result).toEqual({
+      status: 'blocked',
+      message: 'No valid workbooks are available for analysis.',
+    })
   })
 
   it('times out and cancels active work during shutdown', async () => {

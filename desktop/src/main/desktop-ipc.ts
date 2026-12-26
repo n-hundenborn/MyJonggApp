@@ -18,7 +18,6 @@ import {
   type ApiResult,
   type FolderAnalysisResult,
 } from '../shared/desktop-api'
-import { AnalyticsError, calculateAnalytics } from '../analytics/metrics'
 import { SessionController } from '../application/session-controller'
 import { DesktopServiceError, toApiError } from './services/errors'
 import { UtilityJobs } from './utility-jobs'
@@ -363,12 +362,21 @@ export function registerDesktopIpc({
           analysisError =
             'Keine gültigen Arbeitsmappen gefunden. Prüfe den Dateibericht; es wurde kein leeres Dashboard erzeugt.'
         } else {
-          try {
-            analytics = calculateAnalytics(report.loaded)
-          } catch (error) {
-            if (!(error instanceof AnalyticsError)) throw error
-            analysisError = error.message
-          }
+          const analysis = await jobs.calculateAnalytics(
+            report.loaded,
+            (jobId, message) => {
+              if (window.isDestroyed() || window.webContents.isDestroyed()) {
+                return
+              }
+              window.webContents.send('jobs:progress', {
+                jobId,
+                operation: 'calculate-analytics',
+                message,
+              })
+            },
+          )
+          if (analysis.status === 'ready') analytics = analysis.analytics
+          else analysisError = analysis.message
         }
         const result = { report, analytics, analysisError }
         lastAnalysis = { folder, result }

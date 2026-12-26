@@ -4,6 +4,7 @@ import {
   exportCompletedSession,
   importWorkbookFolder,
 } from './services/excel-workbooks'
+import { AnalyticsError, calculateAnalytics } from '../analytics/metrics'
 
 function postFailure(id: string, message: string): void {
   process.parentPort?.postMessage({ id, type: 'failure', message })
@@ -66,6 +67,27 @@ process.parentPort?.on('message', (event) => {
           operation: request.operation,
           result,
         })
+        return
+      }
+      case 'calculate-analytics': {
+        postProgress('Calculating statistics for imported workbooks.')
+        try {
+          const analytics = calculateAnalytics(request.sessions)
+          process.parentPort?.postMessage({
+            id: request.id,
+            type: 'success',
+            operation: request.operation,
+            result: { status: 'ready', analytics },
+          })
+        } catch (error) {
+          if (!(error instanceof AnalyticsError)) throw error
+          process.parentPort?.postMessage({
+            id: request.id,
+            type: 'success',
+            operation: request.operation,
+            result: { status: 'blocked', message: error.message },
+          })
+        }
         return
       }
     }

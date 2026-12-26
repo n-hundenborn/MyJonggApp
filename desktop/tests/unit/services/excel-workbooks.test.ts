@@ -101,6 +101,86 @@ describe('Excel workbook compatibility', () => {
     expect(play?.rows[3]?.name).toBe('Dörte')
   })
 
+  it('reports malformed files, missing sheets, and invalid timestamps beside valid input', async () => {
+    await writeFile(join(folder, 'valid.xlsx'), await syntheticWorkbook(11))
+    await writeFile(join(folder, 'malformed.xlsx'), 'not an OOXML workbook')
+
+    const missingSheetSource = join(folder, 'missing-sheet-source.bin')
+    await writeFile(missingSheetSource, await syntheticWorkbook(13))
+    const missingSheetWorkbook = new ExcelJS.Workbook()
+    await missingSheetWorkbook.xlsx.readFile(missingSheetSource)
+    const standings = missingSheetWorkbook.getWorksheet('Endstand')
+    if (!standings) throw new Error('Fixture Endstand sheet is missing.')
+    standings.name = 'Results'
+    await writeFile(
+      join(folder, 'missing-sheet.xlsx'),
+      Buffer.from(await missingSheetWorkbook.xlsx.writeBuffer()),
+    )
+
+    const invalidTimeSource = join(folder, 'invalid-time-source.bin')
+    await writeFile(invalidTimeSource, await syntheticWorkbook(13))
+    const invalidTimeWorkbook = new ExcelJS.Workbook()
+    await invalidTimeWorkbook.xlsx.readFile(invalidTimeSource)
+    const info = invalidTimeWorkbook.getWorksheet('Spielinfo')
+    if (!info) throw new Error('Fixture Spielinfo sheet is missing.')
+    info.getRow(2).getCell(1).value = '2025-02-30T10:00:00Z'
+    await writeFile(
+      join(folder, 'invalid-time.xlsx'),
+      Buffer.from(await invalidTimeWorkbook.xlsx.writeBuffer()),
+    )
+
+    const report = await importWorkbookFolder(folder)
+
+    expect(report.loaded.map(({ fileName }) => fileName)).toEqual([
+      'valid.xlsx',
+    ])
+    expect(report.rejected.map(({ fileName }) => fileName)).toEqual([
+      'invalid-time.xlsx',
+      'malformed.xlsx',
+      'missing-sheet.xlsx',
+    ])
+    expect(report.rejected).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          fileName: 'invalid-time.xlsx',
+          sheet: 'Spielinfo',
+          row: 2,
+          field: 'Spielstart',
+          message: expect.stringMatching(/date or time/),
+          nextAction: expect.any(String),
+        }),
+        expect.objectContaining({
+          fileName: 'missing-sheet.xlsx',
+          message: expect.stringContaining('exact named sheets'),
+          nextAction: expect.any(String),
+        }),
+      ]),
+    )
+    expect(
+      report.rejected.find(({ fileName }) => fileName === 'malformed.xlsx'),
+    ).toMatchObject({
+      sheet: null,
+      row: null,
+      field: null,
+      nextAction: expect.stringContaining('.xlsx'),
+    })
+  })
+
+  it('distinguishes an empty folder from a folder containing invalid candidates', async () => {
+    await expect(importWorkbookFolder(folder)).resolves.toEqual({
+      loaded: [],
+      rejected: [],
+      unsupported: [],
+    })
+
+    await writeFile(join(folder, 'broken.xlsx'), 'not an OOXML workbook')
+    await expect(importWorkbookFolder(folder)).resolves.toMatchObject({
+      loaded: [],
+      rejected: [{ fileName: 'broken.xlsx' }],
+      unsupported: [],
+    })
+  })
+
   it('rejects a contradictory file as a whole and leaves its bytes unchanged', async () => {
     const fixture = await syntheticWorkbook(13)
     const filePath = join(folder, 'contradictory.xlsx')
@@ -243,6 +323,28 @@ describe('Excel workbook compatibility', () => {
       exportCompletedSession(folder, 'session.xlsx', toDecimalDto(session)),
     ).rejects.toThrow()
     expect(await readFile(path)).toEqual(original)
+  })
+
+  it('exports offset-aware session duration and formatted hours, minutes, and seconds', async () => {
+    const session = completedSession()
+    const result = await exportCompletedSession(
+      folder,
+      'long-session',
+      toDecimalDto({
+        ...session,
+        startedAt: '2026-01-01T12:00:00+01:00',
+        endedAt: '2026-01-01T13:01:01+01:00',
+      }),
+    )
+    const workbook = new ExcelJS.Workbook()
+    await workbook.xlsx.readFile(result.path)
+    expect(workbook.getWorksheet('Spielinfo')?.getRow(2).values).toEqual([
+      undefined,
+      '2026-01-01T12:00:00+01:00',
+      '2026-01-01T13:01:01+01:00',
+      3661,
+      '1h 1m 1s',
+    ])
   })
 
   it('normalizes a single extension and rejects paths outside the selected folder', () => {

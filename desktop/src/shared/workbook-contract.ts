@@ -40,7 +40,7 @@ const importedPlaySchema = z
   })
   .strict()
 
-const importedWorkbookSchema = z
+export const importedWorkbookSchema = z
   .object({
     fileName: z.string(),
     metadata: z

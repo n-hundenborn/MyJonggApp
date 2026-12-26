@@ -153,10 +153,61 @@ test('records a complete four-player round and presents tied winners', async () 
       ).toBeVisible()
       await page.getByRole('button', { name: 'Zurück' }).click()
       await page.getByRole('button', { name: 'Neue Runde' }).click()
-      await page.getByPlaceholder('Ost-Spieler').fill('An')
+      const eastName = page.getByPlaceholder('Ost-Spieler')
+      await eastName.fill('An')
+      await expect(page.getByRole('option', { name: 'Anna' })).toHaveCount(1)
+      await eastName.press('ArrowDown')
+      await eastName.press('Enter')
+      await expect(eastName).toHaveValue('Anna')
+    } finally {
+      await app.close()
+    }
+  } finally {
+    await rm(testFolder, { recursive: true, force: true })
+  }
+})
+
+test('reports an empty analysis folder without showing a successful dashboard', async () => {
+  const testFolder = await mkdtemp(join(tmpdir(), 'myjongg-empty-analysis-'))
+  const recordingFolder = join(testFolder, 'recordings')
+  const profileFolder = join(testFolder, 'profile')
+
+  try {
+    await mkdir(recordingFolder)
+    await mkdir(profileFolder)
+    const app = await electron.launch({
+      args: [
+        resolve(import.meta.dirname, '../..'),
+        `--user-data-dir=${profileFolder}`,
+      ],
+    })
+
+    try {
+      await app.evaluate(({ dialog }, folder) => {
+        dialog.showOpenDialog = async () => ({
+          canceled: false,
+          filePaths: [folder],
+        })
+      }, recordingFolder)
+
+      const page = await app.firstWindow()
       await expect(
-        page.locator('#recent-names-0 option[value="Anna"]'),
-      ).toHaveCount(1)
+        page.getByRole('heading', { name: 'Willkommen bei MyJongg' }),
+      ).toBeVisible()
+      await page.getByRole('button', { name: 'Ordner auswählen' }).click()
+      await page.getByRole('button', { name: 'Weiter' }).click()
+      await page.getByRole('button', { name: 'Ordner auswerten' }).click()
+      await page.getByRole('button', { name: 'Analyse starten' }).click()
+
+      await expect(
+        page.getByRole('heading', { name: 'Dateibericht' }),
+      ).toBeVisible()
+      await expect(page.getByRole('alert')).toContainText(
+        'Keine gültigen Arbeitsmappen gefunden',
+      )
+      await expect(
+        page.getByRole('button', { name: 'HTML-Bericht erstellen' }),
+      ).toHaveCount(0)
     } finally {
       await app.close()
     }
