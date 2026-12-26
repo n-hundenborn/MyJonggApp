@@ -29,7 +29,7 @@ export function DashboardChart({
       ...chart.layout,
       paper_bgcolor: 'transparent',
       plot_bgcolor: 'transparent',
-      font: { color: getComputedStyle(element).color },
+      font: { color: getComputedStyle(element).color, size: 15 },
     }
     const render = renderedRef.current ? Plotly.react : Plotly.newPlot
     void render(element, chart.data, layout, config)

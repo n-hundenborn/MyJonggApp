@@ -51,14 +51,6 @@ export function Dashboard({
           <p className="eyebrow">Gesamtansicht · lokale Dateien</p>
           <h1 id="dashboard-title">Rundenauswertung</h1>
         </div>
-        <button
-          className="button secondary"
-          type="button"
-          disabled={busy}
-          onClick={onBack}
-        >
-          Zurück
-        </button>
       </div>
       <p className="intro">
         Arbeitsmappen im ausgewählten Ordner werden lokal ausgewertet. Die
@@ -258,6 +250,16 @@ export function Dashboard({
           </div>
         </>
       )}
+      <div className="dashboard-back">
+        <button
+          className="button secondary"
+          type="button"
+          disabled={busy}
+          onClick={onBack}
+        >
+          Zurück
+        </button>
+      </div>
     </section>
   )
 }

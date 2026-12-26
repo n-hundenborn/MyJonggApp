@@ -773,7 +773,9 @@ export function App(): React.JSX.Element {
                 Leere Punktfelder zählen als 0. Berechnete Punkte sind auf
                 999.999.999 begrenzt.
               </p>
-              <div className="form-actions">
+              <div
+                className={`form-actions${session.plays.length === 0 ? ' first-entry-actions' : ''}`}
+              >
                 {session.plays.length > 0 && (
                   <button
                     className="button secondary"

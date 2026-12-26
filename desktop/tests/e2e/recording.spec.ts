@@ -47,6 +47,10 @@ test('records a complete four-player round and presents tied winners', async () 
       await expect(
         page.getByRole('heading', { name: 'Willkommen bei MyJongg' }),
       ).toBeVisible()
+      const folderCardBounds = await page
+        .locator('.welcome-page .folder-card')
+        .boundingBox()
+      expect(folderCardBounds?.width).toBeGreaterThan(660)
       await page.getByRole('button', { name: 'Ordner auswählen' }).click()
       await page.getByRole('button', { name: 'Weiter' }).click()
       await page.getByRole('button', { name: 'Neue Runde' }).click()
@@ -62,6 +66,16 @@ test('records a complete four-player round and presents tied winners', async () 
         await field.fill(name)
         await field.press('Enter')
       }
+      const scoreActions = page.locator('.score-form .form-actions')
+      await expect(scoreActions).toHaveCSS('justify-content', 'flex-end')
+      await expect(page.locator('#gross-East')).toHaveCSS('min-height', '52px')
+      await expect(
+        page.getByRole('button', { name: 'Punkte berechnen' }),
+      ).toHaveCSS('min-height', '52px')
+      await expect(page.locator('.score-head')).toHaveCSS('font-size', '14px')
+      await expect(
+        page.getByRole('heading', { name: 'Punkte eintragen' }),
+      ).toHaveCSS('font-size', '58px')
 
       const winners = ['South', 'East', 'East', 'East']
       for (const [index, winner] of winners.entries()) {
@@ -81,6 +95,12 @@ test('records a complete four-player round and presents tied winners', async () 
 
         if (index < winners.length - 1) {
           await page.getByRole('button', { name: 'Punkte eingeben' }).click()
+          if (index === 0) {
+            await expect(scoreActions).toHaveCSS(
+              'justify-content',
+              'space-between',
+            )
+          }
         }
       }
 
@@ -100,6 +120,11 @@ test('records a complete four-player round and presents tied winners', async () 
       await page.getByRole('button', { name: 'Neue Runde' }).click()
       await page.getByRole('button', { name: 'Weiter' }).click()
       await page.getByRole('button', { name: 'Ordner auswerten' }).click()
+      const dashboardBack = page.getByRole('button', { name: 'Zurück' })
+      await expect(dashboardBack).toBeVisible()
+      await expect(
+        page.locator('.dashboard-page > .page-heading-row button'),
+      ).toHaveCount(0)
       await page.getByRole('button', { name: 'Analyse starten' }).click()
       await expect(
         page.getByRole('heading', { name: 'Podium - Siegerpunkte' }),
@@ -107,6 +132,9 @@ test('records a complete four-player round and presents tied winners', async () 
       await expect(
         page.locator('#dashboard-placement .main-svg').first(),
       ).toBeVisible()
+      const backBounds = await page.locator('.dashboard-back').boundingBox()
+      const reportBounds = await page.locator('.dashboard-export').boundingBox()
+      expect(backBounds?.y).toBeGreaterThan(reportBounds?.y ?? Infinity)
       await page.getByRole('button', { name: 'Punkte Delta' }).click()
       await expect(
         page.getByRole('button', { name: 'Punkte Delta' }),

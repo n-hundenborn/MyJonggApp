@@ -96,8 +96,10 @@ its outstanding checks remain mandatory before release and cutover.
   production build, **three Electron E2E tests**, and Linux x64 AppImage
   packaging passed. New checks cover malformed/missing-sheet/timestamp imports,
   empty-folder analysis, offset-aware session duration, and keyboard selection
-  of recent names. Clean-machine and Windows packaged acceptance still need to
-  pass.
+  of recent names. UI E2E assertions also cover first-entry action alignment,
+  larger controls and supporting text, the wider storage-location area, and
+  bottom-left dashboard navigation. Clean-machine and Windows packaged
+  acceptance still need to pass.
 
 ## Problem and approach
 
