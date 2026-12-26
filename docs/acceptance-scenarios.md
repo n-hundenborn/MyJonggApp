@@ -267,7 +267,9 @@ Do not recurse into subfolders. Running analysis must not alter live scores.
 
 The output filename uses the selected folder's **parent name**:
 for `/recordings/season/day`, write `/recordings/season/day/Auswertung_season.html`.
-Re-running replaces that HTML output. The current viewer uses CDN JavaScript.
+Re-running replaces that HTML output. The legacy viewer uses CDN JavaScript;
+the Electron replacement embeds its chart runtime for offline rendering and
+separates report generation from opening the report in an external viewer.
 
 Source: [FLOW-ANALYZE](application-flows.md#FLOW-ANALYZE),
 [METRIC-INTERACTION](analytics.md#METRIC-INTERACTION).
@@ -448,7 +450,8 @@ feedback rather than a silent no-op. Use the appropriate host opening action.
 **when** analysis is running, **then** show progress, reject duplicate starts
 and prevent conflicting folder/navigation changes. On success, partial success
 or failure, restore actionable controls and show the complete file report.
-Long results remain accessible. State the viewer's network/offline requirement.
+Long results remain accessible. The Electron dashboard and standalone report
+render offline; external opening is an explicit, retryable action.
 
 <a id="AC-FOLDER-FAILURE"></a>
 ### AC-FOLDER-FAILURE: folder creation/selection recovery

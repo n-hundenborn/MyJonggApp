@@ -240,6 +240,11 @@ or score rows distort the denominator/numerator rather than being deduplicated.
   Re-running replaces this dashboard file.
 - Chart JavaScript is referenced from an external CDN. A generated HTML file
   is not guaranteed to render offline.
+- The Electron replacement keeps the parent-folder-derived filename and
+  replacement behavior, but embeds its chart runtime in generated HTML. The
+  standalone report renders offline. Report generation and opening it in the
+  operating system are separate actions; an opening error does not remove the
+  generated report.
 - Source generates the same `overview-page` ID for the outer page and the
   embedded chart div. This is a source-observed markup ambiguity, not a
   reproduced browser failure. A rebuild should use distinct identifiers.

@@ -1,6 +1,11 @@
 import type { SessionState } from '../domain/session'
 import type { ScoreInput, Wind } from '../domain/scoring'
-import type { ApiResult, DecimalDto } from './desktop-api'
+import type {
+  ApiResult,
+  DashboardFileResult,
+  DecimalDto,
+  FolderAnalysisResult,
+} from './desktop-api'
 import type { RecentName } from './desktop-api'
 import type { UtilityJobProgress } from './job-protocol'
 import type {
@@ -21,6 +26,9 @@ export interface DesktopApi {
   listWorkbookCandidates(): Promise<
     ApiResult<{ candidates: readonly string[] }>
   >
+  analyzeFolder(): Promise<ApiResult<FolderAnalysisResult>>
+  generateDashboardHtml(): Promise<ApiResult<DashboardFileResult>>
+  openDashboardHtml(): Promise<ApiResult<DashboardFileResult>>
   importWorkbooks(): Promise<ApiResult<WorkbookImportReport>>
   saveSession(fileName: string): Promise<ApiResult<WorkbookExportResult>>
   getRecentNames(): Promise<ApiResult<readonly RecentName[]>>

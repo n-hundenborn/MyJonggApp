@@ -5,8 +5,10 @@ journey supports folder selection, four-player setup, score submission and
 confirmation, standings, completion, explicit Excel saving, and restart. The
 legacy Python application remains the default until the packaged replacement
 passes the acceptance gates in the migration plan. Player names from successfully
-saved sessions are suggested in setup and can be cleared there. The dashboard UI
-is still planned work.
+saved sessions are suggested in setup and can be cleared there. The dashboard
+imports recordings from the selected folder, reports loaded/rejected files, and
+renders eight interactive charts. It can generate and explicitly open an
+offline HTML report that embeds its chart runtime.
 
 Use Node.js `22.22.1` (see `.nvmrc`), then run:
 

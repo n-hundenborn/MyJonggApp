@@ -270,7 +270,7 @@ h1 {
 
 .choice-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 14px;
   margin: 34px 0 12px;
 }
@@ -384,6 +384,213 @@ h1 {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+.dashboard-page {
+  width: min(1400px, 100%);
+}
+
+.dashboard-toolbar,
+.dashboard-controls,
+.dashboard-export {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.dashboard-toolbar {
+  margin: 26px 0 14px;
+}
+
+.dashboard-toolbar .folder-path {
+  margin-bottom: 0;
+}
+
+.dashboard-controls {
+  margin: 24px 0 14px;
+}
+
+.dashboard-controls h2,
+.dashboard-export h2,
+.file-report h2,
+.timeline-warning h2 {
+  margin: 0 0 5px;
+  font-size: 16px;
+}
+
+.measure-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.measure-switch [aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.job-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.progress-spinner {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  border: 2px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: progress-spin 700ms linear infinite;
+}
+
+@keyframes progress-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.file-report,
+.timeline-warning {
+  margin: 18px 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.file-report > .helper-text {
+  margin-bottom: 16px;
+}
+
+.report-group {
+  max-height: 320px;
+  overflow: auto;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.report-group h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.report-group ul,
+.timeline-warning ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-group li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.report-group li > div {
+  min-width: 0;
+}
+
+.report-group li p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.report-status {
+  flex: 0 0 102px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.report-loaded {
+  color: var(--accent);
+}
+
+.report-rejected,
+.report-unsupported {
+  color: var(--danger);
+}
+
+.timeline-warning {
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--line));
+  background: var(--warning-bg);
+}
+
+.timeline-warning p,
+.timeline-warning li {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 14px 0;
+}
+
+.dashboard-chart {
+  min-width: 0;
+  margin: 0;
+  padding: 14px 10px 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.dashboard-chart figcaption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 8px;
+}
+
+.dashboard-chart figcaption h2 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.dashboard-chart figcaption span {
+  color: var(--muted);
+  font-size: 10px;
+  text-align: right;
+}
+
+.plotly-chart {
+  width: 100%;
+  min-height: 320px;
+}
+
+.dashboard-export {
+  align-items: flex-start;
+  margin: 20px 0;
+}
+
+.dashboard-export .success-note {
+  margin-bottom: 0;
 }
 
 .page-heading-row {
@@ -636,6 +843,17 @@ footer {
 
   .button-row {
     justify-content: flex-start;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dashboard-toolbar,
+  .dashboard-controls,
+  .dashboard-export {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .score-head,

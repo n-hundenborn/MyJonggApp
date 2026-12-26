@@ -16,7 +16,9 @@ import {
   workbookFileNameSchema,
   type ApiError,
   type ApiResult,
+  type FolderAnalysisResult,
 } from '../shared/desktop-api'
+import { AnalyticsError, calculateAnalytics } from '../analytics/metrics'
 import { SessionController } from '../application/session-controller'
 import { DesktopServiceError, toApiError } from './services/errors'
 import { UtilityJobs } from './utility-jobs'
@@ -25,6 +27,8 @@ import {
   validateFolderToOpen,
   validateSelectedFolder,
 } from './services/folders'
+import { access } from 'node:fs/promises'
+import { writeOfflineDashboard } from './services/dashboard-report'
 import { OperationGate } from './services/operation-gate'
 import { PreferencesStore } from './services/preferences'
 
@@ -95,6 +99,13 @@ export function registerDesktopIpc({
 }: DesktopIpcDependencies): void {
   const sessionGate = new OperationGate()
   const folderGate = new OperationGate()
+  let lastAnalysis:
+    | {
+        readonly folder: string
+        readonly result: FolderAnalysisResult
+        readonly dashboardPath?: string
+      }
+    | undefined
 
   ipcMain.handle('app:get-version', (event) => {
     if (!trustedMainFrame(event, window)) {
@@ -131,6 +142,7 @@ export function registerDesktopIpc({
           const folder = await validateSelectedFolder(selectedPath)
           await preferences.save({ version: 1, selectedFolder: folder })
           sessions.selectFolder(folder)
+          lastAnalysis = undefined
           return { cancelled: false, path: folder }
         }),
       ),
@@ -150,6 +162,7 @@ export function registerDesktopIpc({
           )
           await preferences.save({ version: 1, selectedFolder: folder })
           sessions.selectFolder(folder)
+          lastAnalysis = undefined
           return { path: folder }
         }),
       ),
@@ -319,6 +332,123 @@ export function registerDesktopIpc({
       sessionGate.run('session and folder changes', () =>
         preferences.clearRecentNames(),
       ),
+  )
+
+  registerCommand(
+    'folder:analyze',
+    'Analyze recording folder',
+    noPayloadSchema,
+    window,
+    () =>
+      folderGate.run('folder operations', async () => {
+        const folder = sessions.snapshot().folder
+        if (!folder) {
+          throw new DesktopServiceError(
+            'INVALID_STATE',
+            'Choose a recording folder before analyzing workbooks.',
+          )
+        }
+        await validateFolderToOpen(folder)
+        const report = await jobs.importWorkbooks(folder, (jobId, message) => {
+          if (window.isDestroyed() || window.webContents.isDestroyed()) return
+          window.webContents.send('jobs:progress', {
+            jobId,
+            operation: 'import-workbooks',
+            message,
+          })
+        })
+        let analytics: FolderAnalysisResult['analytics'] = null
+        let analysisError: string | null = null
+        if (report.loaded.length === 0) {
+          analysisError =
+            'Keine gültigen Arbeitsmappen gefunden. Prüfe den Dateibericht; es wurde kein leeres Dashboard erzeugt.'
+        } else {
+          try {
+            analytics = calculateAnalytics(report.loaded)
+          } catch (error) {
+            if (!(error instanceof AnalyticsError)) throw error
+            analysisError = error.message
+          }
+        }
+        const result = { report, analytics, analysisError }
+        lastAnalysis = { folder, result }
+        return result
+      }),
+  )
+
+  registerCommand(
+    'folder:generate-dashboard',
+    'Generate offline dashboard',
+    noPayloadSchema,
+    window,
+    () =>
+      folderGate.run('folder operations', async () => {
+        const folder = sessions.snapshot().folder
+        if (!folder || !lastAnalysis || lastAnalysis.folder !== folder) {
+          throw new DesktopServiceError(
+            'INVALID_STATE',
+            'Analyze the current recording folder before generating its dashboard.',
+          )
+        }
+        if (!lastAnalysis.result.analytics) {
+          throw new DesktopServiceError(
+            'INVALID_STATE',
+            lastAnalysis.result.analysisError ??
+              'No valid workbook data is available for the dashboard.',
+          )
+        }
+        const path = await writeOfflineDashboard(
+          app.getAppPath(),
+          folder,
+          lastAnalysis.result.analytics,
+        )
+        lastAnalysis = { ...lastAnalysis, dashboardPath: path }
+        return { path }
+      }),
+  )
+
+  registerCommand(
+    'folder:open-dashboard',
+    'Open offline dashboard',
+    noPayloadSchema,
+    window,
+    () =>
+      folderGate.run('folder operations', async () => {
+        const folder = sessions.snapshot().folder
+        if (!folder || !lastAnalysis || lastAnalysis.folder !== folder) {
+          throw new DesktopServiceError(
+            'INVALID_STATE',
+            'Analyze the current recording folder before opening its dashboard.',
+          )
+        }
+        if (!lastAnalysis.result.analytics || !lastAnalysis.dashboardPath) {
+          throw new DesktopServiceError(
+            'INVALID_STATE',
+            lastAnalysis.result.analysisError ??
+              'Generate the dashboard before opening it.',
+          )
+        }
+        const path = lastAnalysis.dashboardPath
+        try {
+          await access(path)
+        } catch (error) {
+          throw new DesktopServiceError(
+            'NOT_FOUND',
+            `The generated dashboard no longer exists at "${path}". Generate it again before opening it.`,
+            true,
+            error instanceof Error ? { cause: error } : undefined,
+          )
+        }
+        const openError = await shell.openPath(path)
+        if (openError) {
+          throw new DesktopServiceError(
+            'IO_ERROR',
+            `The dashboard was generated at "${path}", but the operating system could not open it: ${openError}`,
+            true,
+          )
+        }
+        return { path }
+      }),
   )
 
   registerCommand(

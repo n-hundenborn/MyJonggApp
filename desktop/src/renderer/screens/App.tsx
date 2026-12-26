@@ -8,8 +8,10 @@ import {
 import type { SessionState } from '../../domain/session'
 import { WINDS, type ScoreInput, type Wind } from '../../domain/scoring'
 import type { ApiResult, DecimalDto } from '../../shared/desktop-api'
+import type { FolderAnalysisResult } from '../../shared/desktop-api'
 import type { WorkbookExportResult } from '../../shared/workbook-contract'
 import type { RecentName } from '../../shared/desktop-api'
+import { Dashboard } from './Dashboard'
 
 type SessionDto = DecimalDto<SessionState>
 type Screen =
@@ -22,6 +24,7 @@ type Screen =
   | 'complete'
   | 'save'
   | 'final'
+  | 'dashboard'
 type ScoreDraft = { grossPoints: string; doublings: string }
 type FourNames = [string, string, string, string]
 
@@ -69,6 +72,10 @@ export function App(): React.JSX.Element {
   const [savedPath, setSavedPath] = useState<string>()
   const [saveWarning, setSaveWarning] = useState<string>()
   const [recentNames, setRecentNames] = useState<readonly RecentName[]>([])
+  const [analysis, setAnalysis] = useState<FolderAnalysisResult>()
+  const [generatedPath, setGeneratedPath] = useState<string>()
+  const [openStatus, setOpenStatus] = useState<string>()
+  const [jobProgress, setJobProgress] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const nameRefs = useRef<Array<HTMLInputElement | null>>([])
@@ -114,6 +121,14 @@ export function App(): React.JSX.Element {
     }
   }, [])
 
+  useEffect(
+    () =>
+      window.desktop.onJobProgress(({ operation, message }) => {
+        if (operation === 'import-workbooks') setJobProgress(message)
+      }),
+    [],
+  )
+
   useEffect(() => {
     if (screen !== 'entry') return
     const frame = window.requestAnimationFrame(() =>
@@ -139,12 +154,36 @@ export function App(): React.JSX.Element {
       setError(errorMessage(reason))
     } finally {
       setBusy(false)
+      setJobProgress(undefined)
     }
+  }
+
+  function analyzeFolder(): void {
+    setAnalysis(undefined)
+    setGeneratedPath(undefined)
+    setOpenStatus(undefined)
+    setJobProgress('Arbeitsmappen werden gesucht und geprüft …')
+    void run(window.desktop.analyzeFolder, setAnalysis)
+  }
+
+  function generateDashboard(): void {
+    setOpenStatus(undefined)
+    void run(window.desktop.generateDashboardHtml, ({ path }) =>
+      setGeneratedPath(path),
+    )
+  }
+
+  function openDashboard(): void {
+    void run(window.desktop.openDashboardHtml, ({ path }) =>
+      setOpenStatus(`HTML-Auswertung geöffnet: ${path}`),
+    )
   }
 
   function chooseFolder(): void {
     void run(window.desktop.chooseFolder, (result) => {
       if (result.cancelled || !result.path) return
+      setAnalysis(undefined)
+      setGeneratedPath(undefined)
       setSession((current) =>
         current ? { ...current, folder: result.path } : current,
       )
@@ -153,6 +192,8 @@ export function App(): React.JSX.Element {
 
   function useDefaultFolder(): void {
     void run(window.desktop.useDefaultFolder, (result) => {
+      setAnalysis(undefined)
+      setGeneratedPath(undefined)
       setSession((current) =>
         current ? { ...current, folder: result.path } : current,
       )
@@ -394,6 +435,18 @@ export function App(): React.JSX.Element {
                 className="choice-card"
                 type="button"
                 disabled={busy}
+                onClick={() => setScreen('dashboard')}
+              >
+                <span className="choice-icon" aria-hidden="true">
+                  ↗
+                </span>
+                <strong>Ordner auswerten</strong>
+                <span>Gespeicherte Runden lokal vergleichen</span>
+              </button>
+              <button
+                className="choice-card"
+                type="button"
+                disabled={busy}
                 onClick={() =>
                   void run(window.desktop.openFolder, () => undefined)
                 }
@@ -413,6 +466,22 @@ export function App(): React.JSX.Element {
               ← Speicherort ändern
             </button>
           </section>
+        )}
+
+        {screen === 'dashboard' && (
+          <Dashboard
+            folder={folder ?? undefined}
+            busy={busy}
+            progress={jobProgress}
+            analysis={analysis}
+            generatedPath={generatedPath}
+            openStatus={openStatus}
+            onAnalyze={analyzeFolder}
+            onGenerate={generateDashboard}
+            onOpenReport={openDashboard}
+            onBack={() => setScreen('mode')}
+            onChartError={setError}
+          />
         )}
 
         {screen === 'setup' && (

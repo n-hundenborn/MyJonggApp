@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import type { AnalyticsResult } from '../analytics/metrics'
+import type { WorkbookImportReport } from './workbook-contract'
 
 export const windSchema = z.enum(['East', 'South', 'West', 'North'])
 
@@ -52,6 +54,16 @@ export interface ApiError {
 export interface RecentName {
   readonly name: string
   readonly lastUsed: string
+}
+
+export interface FolderAnalysisResult {
+  readonly report: WorkbookImportReport
+  readonly analytics: AnalyticsResult | null
+  readonly analysisError: string | null
+}
+
+export interface DashboardFileResult {
+  readonly path: string
 }
 
 export type ApiResult<T> =

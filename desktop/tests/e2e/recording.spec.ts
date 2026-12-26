@@ -1,6 +1,7 @@
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { expect, test, _electron as electron } from '@playwright/test'
 
 test('records a complete four-player round and presents tied winners', async () => {
@@ -19,11 +20,27 @@ test('records a complete four-player round and presents tied winners', async () 
     })
 
     try {
-      await app.evaluate(({ dialog }, folder) => {
+      await app.evaluate(({ BrowserWindow, dialog, shell }, folder) => {
         dialog.showOpenDialog = async () => ({
           canceled: false,
           filePaths: [folder],
         })
+        shell.openPath = async (path) => {
+          if (Reflect.get(globalThis, '__myJonggFailOpen') === true) {
+            Reflect.set(globalThis, '__myJonggFailOpen', false)
+            return 'No external viewer is available.'
+          }
+          const viewer = new BrowserWindow({
+            show: false,
+            webPreferences: {
+              contextIsolation: true,
+              nodeIntegration: false,
+              sandbox: true,
+            },
+          })
+          await viewer.loadFile(path)
+          return ''
+        }
       }, recordingFolder)
 
       const page = await app.firstWindow()
@@ -82,6 +99,59 @@ test('records a complete four-player round and presents tied winners', async () 
 
       await page.getByRole('button', { name: 'Neue Runde' }).click()
       await page.getByRole('button', { name: 'Weiter' }).click()
+      await page.getByRole('button', { name: 'Ordner auswerten' }).click()
+      await page.getByRole('button', { name: 'Analyse starten' }).click()
+      await expect(
+        page.getByRole('heading', { name: 'Podium - Siegerpunkte' }),
+      ).toBeVisible()
+      await expect(
+        page.locator('#dashboard-placement .main-svg').first(),
+      ).toBeVisible()
+      await page.getByRole('button', { name: 'Punkte Delta' }).click()
+      await expect(
+        page.getByRole('button', { name: 'Punkte Delta' }),
+      ).toHaveAttribute('aria-pressed', 'true')
+      await page.getByRole('button', { name: 'HTML-Bericht erstellen' }).click()
+      const reportPath = join(
+        recordingFolder,
+        `Auswertung_${basename(testFolder)}.html`,
+      )
+      await expect(page.getByText(/HTML-Bericht erstellt:/)).toBeVisible()
+      const reportHtml = await readFile(reportPath, 'utf8')
+      expect(reportHtml).toContain('Plotly.newPlot')
+      expect(reportHtml).not.toContain('<script src=')
+
+      await writeFile(reportPath, 'old report', 'utf8')
+      await page.getByRole('button', { name: 'Bericht ersetzen' }).click()
+      await expect(page.getByText(/HTML-Bericht erstellt:/)).toBeVisible()
+      expect(await readFile(reportPath, 'utf8')).toContain('Plotly.newPlot')
+
+      await app.evaluate(() => {
+        Reflect.set(globalThis, '__myJonggFailOpen', true)
+      })
+      await page.getByRole('button', { name: 'HTML-Bericht öffnen' }).click()
+      await expect(page.getByRole('alert')).toContainText(
+        'No external viewer is available.',
+      )
+      expect(await readFile(reportPath, 'utf8')).toContain('Plotly.newPlot')
+      await expect(
+        page.getByRole('button', { name: 'HTML-Bericht öffnen' }),
+      ).toBeEnabled()
+
+      await page.getByRole('button', { name: 'HTML-Bericht öffnen' }).click()
+      await expect(page.getByText(/HTML-Auswertung geöffnet:/)).toBeVisible()
+      const reportPage = app
+        .windows()
+        .find(
+          (browserPage) => browserPage.url() === pathToFileURL(reportPath).href,
+        )
+      if (!reportPage) {
+        throw new Error('The generated offline dashboard was not opened.')
+      }
+      await expect(
+        reportPage.locator('#dashboard-placement .main-svg').first(),
+      ).toBeVisible()
+      await page.getByRole('button', { name: 'Zurück' }).click()
       await page.getByRole('button', { name: 'Neue Runde' }).click()
       await page.getByPlaceholder('Ost-Spieler').fill('An')
       await expect(
