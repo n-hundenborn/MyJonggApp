@@ -1,0 +1,76 @@
+{
+  "players": ["Player A", "Player B", "Player C", "Player D"],
+  "winds": ["East", "South", "West", "North"],
+  "input": {
+    "grossPoints": [40, 40, 20, 10],
+    "doublings": [1, 0, 0, 0],
+    "calculatedPoints": [80, 40, 20, 10]
+  },
+  "transferCases": [
+    { "active": "East", "winner": "East", "deltas": [480, -110, -170, -200] },
+    { "active": "East", "winner": "South", "deltas": [180, 160, -150, -190] },
+    { "active": "East", "winner": "West", "deltas": [180, -70, 80, -190] },
+    { "active": "East", "winner": "North", "deltas": [180, -70, -150, 40] },
+    { "active": "South", "winner": "East", "deltas": [320, -60, -110, -150] },
+    { "active": "South", "winner": "South", "deltas": [50, 240, -130, -160] },
+    { "active": "South", "winner": "West", "deltas": [130, -60, 80, -150] },
+    { "active": "South", "winner": "North", "deltas": [130, -60, -110, 40] },
+    { "active": "West", "winner": "East", "deltas": [320, -10, -180, -130] },
+    { "active": "West", "winner": "South", "deltas": [150, 160, -180, -130] },
+    { "active": "West", "winner": "West", "deltas": [70, -50, 120, -140] },
+    { "active": "West", "winner": "North", "deltas": [150, -10, -180, 40] },
+    { "active": "North", "winner": "East", "deltas": [320, 0, -80, -240] },
+    { "active": "North", "winner": "South", "deltas": [160, 160, -80, -240] },
+    { "active": "North", "winner": "West", "deltas": [160, 0, 80, -240] },
+    { "active": "North", "winner": "North", "deltas": [80, -40, -100, 60] }
+  ],
+  "zeroCase": [0, 0, 0, 0],
+  "equalNonWinners": {
+    "calculatedPoints": [10, 20, 20, 20],
+    "active": "East",
+    "winner": "East",
+    "deltas": [60, -20, -20, -20]
+  },
+  "calculatedScoreLimit": 999999999,
+  "overLimitInputs": [
+    { "grossPoints": 999999999, "doublings": 0, "accepted": true },
+    { "grossPoints": 500000000, "doublings": 1, "accepted": false },
+    { "grossPoints": 0, "doublings": "100000000000000000000", "accepted": true }
+  ],
+  "beyondLimitTransfers": {
+    "active": "East",
+    "winner": "East",
+    "calculatedPoints": [999999999, 0, 0, 0],
+    "deltas": [5999999994, -1999999998, -1999999998, -1999999998]
+  },
+  "twoPlayCumulative": {
+    "deltas": [
+      [480, -110, -170, -200],
+      [180, 160, -150, -190]
+    ],
+    "totals": [660, 50, -320, -390],
+    "ranks": [1, 2, 3, 4]
+  },
+  "rankAndAwardCases": [
+    {
+      "totals": [100, 50, 50, -200],
+      "ranks": [1, 2, 2, 4],
+      "awards": [2, 1, 1, 0]
+    },
+    {
+      "totals": [100, 100, 0, -200],
+      "ranks": [1, 1, 3, 4],
+      "awards": [2, 2, 0, 0]
+    },
+    { "totals": [0, 0, 0, 0], "ranks": [1, 1, 1, 1], "awards": [2, 2, 2, 2] }
+  ],
+  "progression": {
+    "sameWindWinsRepeat": ["East", "South", "West", "North"],
+    "differentWinnerAdvances": {
+      "East": "South",
+      "South": "West",
+      "West": "North",
+      "North": "complete"
+    }
+  }
+}

@@ -7,6 +7,7 @@ new recordings**. It must not modify historical files while importing them.
 This requirement does not require reproducing the current importer defect.
 
 <a id="COMP-SHEETS"></a>
+
 ## COMP-SHEETS: physical workbook contract
 
 **Required preserved behavior; execution-verified historical and synthetic
@@ -15,11 +16,11 @@ export evidence.**
 An `.xlsx` workbook has these sheets, in this order, with headers in row 1,
 data beginning in row 2, and no extra dataframe index column:
 
-| Sheet | Granularity | Columns in order |
-| --- | --- | --- |
-| `Spielinfo` | One session metadata row | `Spielstart`, `Spielende`, `Dauer (Sekunden)`, `Dauer (formatiert)` |
-| `Runden` | Four rows per play | Historical: the first 11 columns in the next table; current export: all 13 |
-| `Endstand` | Four final player rows, sorted by rank | `Wind`, `Spieler`, `Laufende Summe`, `Rang` |
+| Sheet       | Granularity                            | Columns in order                                                           |
+| ----------- | -------------------------------------- | -------------------------------------------------------------------------- |
+| `Spielinfo` | One session metadata row               | `Spielstart`, `Spielende`, `Dauer (Sekunden)`, `Dauer (formatiert)`        |
+| `Runden`    | Four rows per play                     | Historical: the first 11 columns in the next table; current export: all 13 |
+| `Endstand`  | Four final player rows, sorted by rank | `Wind`, `Spieler`, `Laufende Summe`, `Rang`                                |
 
 The current loader reads sheets **by position** 0/1/2, not by these names.
 Valid compatible exports must retain names and order. A proposed robust
@@ -28,21 +29,21 @@ sheets by position.
 
 ### `Runden` mapping
 
-| Position | Exact Excel header | Export field | Analysis field | Meaning |
-| ---: | --- | --- | --- | --- |
-| 1 | `Runde` | `round` | `spiel_index` | One-based play number, repeated for four players |
-| 2 | `Wind der Runde` | `round_wind` | `wind_des_spiels` | Active wind at submission |
-| 3 | `Gewinner` | `winner` | `gewinner_wind` in play metadata | Winning wind, repeated for four players |
-| 4 | `Spieler` | `player` | `spieler` | Player name |
-| 5 | `Wind` | `wind` | `spieler_wind` | Fixed player wind |
-| 6 | `Basispunkte` | `base_points` | `punkte_brutto` | Gross points |
-| 7 | `Verdopplungen` | `doublings` | `verdopplungen` | Doubling exponent |
-| 8 | `Rundenpunkte` | `calculated_points` | `punkte_netto` | Points after doublings, before settlement |
-| 9 | `Punkteänderung` | `net_points` | `punkte_delta` | Signed settlement delta |
-| 10 | `Laufende Summe` | `running_sum` | `punktestand` | Session-local cumulative score |
-| 11 | `Rang` | `rank` | `rang` | Competition rank after the play |
-| 12 | `Spielstart` | `spielstart` | Proposed measured processing start | Current export only |
-| 13 | `Spielende` | `spielende` | Proposed measured confirmation end | Current export only |
+| Position | Exact Excel header | Export field        | Analysis field                     | Meaning                                          |
+| -------: | ------------------ | ------------------- | ---------------------------------- | ------------------------------------------------ |
+|        1 | `Runde`            | `round`             | `spiel_index`                      | One-based play number, repeated for four players |
+|        2 | `Wind der Runde`   | `round_wind`        | `wind_des_spiels`                  | Active wind at submission                        |
+|        3 | `Gewinner`         | `winner`            | `gewinner_wind` in play metadata   | Winning wind, repeated for four players          |
+|        4 | `Spieler`          | `player`            | `spieler`                          | Player name                                      |
+|        5 | `Wind`             | `wind`              | `spieler_wind`                     | Fixed player wind                                |
+|        6 | `Basispunkte`      | `base_points`       | `punkte_brutto`                    | Gross points                                     |
+|        7 | `Verdopplungen`    | `doublings`         | `verdopplungen`                    | Doubling exponent                                |
+|        8 | `Rundenpunkte`     | `calculated_points` | `punkte_netto`                     | Points after doublings, before settlement        |
+|        9 | `Punkteänderung`   | `net_points`        | `punkte_delta`                     | Signed settlement delta                          |
+|       10 | `Laufende Summe`   | `running_sum`       | `punktestand`                      | Session-local cumulative score                   |
+|       11 | `Rang`             | `rank`              | `rang`                             | Competition rank after the play                  |
+|       12 | `Spielstart`       | `spielstart`        | Proposed measured processing start | Current export only                              |
+|       13 | `Spielende`        | `spielende`         | Proposed measured confirmation end | Current export only                              |
 
 `Endstand` maps wind/name/total/rank to
 `spieler_wind`/`spieler`/`punktestand`/`rang` for placement-award calculation.
@@ -69,18 +70,19 @@ IDs and placement points are derived on import, not extra physical columns.
   style or worksheet-color contract is required.
 
 <a id="COMP-TIME"></a>
+
 ## COMP-TIME: timestamp variants and provenance
 
 **Verified current behavior; execution-verified historical values and export
 shape; source-only play timing.**
 
-| Variant | Stored form | Interpretation |
-| --- | --- | --- |
-| Historical metadata | ISO 8601 text with explicit UTC offset | Session endpoints, not play endpoints |
-| Current metadata | Local offset-aware `isoformat()` text, potentially fractional seconds | Same session semantics |
-| Current play columns | Same timestamp text, repeated per player row | Processing time to confirmation time, not full Mahjong play duration |
-| Missing live endpoints | Blank cells | Unknown, not zero duration |
-| Historical missing play columns | No physical play timestamps | Do not fabricate individual play times |
+| Variant                         | Stored form                                                           | Interpretation                                                       |
+| ------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Historical metadata             | ISO 8601 text with explicit UTC offset                                | Session endpoints, not play endpoints                                |
+| Current metadata                | Local offset-aware `isoformat()` text, potentially fractional seconds | Same session semantics                                               |
+| Current play columns            | Same timestamp text, repeated per player row                          | Processing time to confirmation time, not full Mahjong play duration |
+| Missing live endpoints          | Blank cells                                                           | Unknown, not zero duration                                           |
+| Historical missing play columns | No physical play timestamps                                           | Do not fabricate individual play times                               |
 
 All 34 inspected historical files store metadata as text/text/integer/text.
 Of their session-start offsets, 32 are `+01:00`, two are `+02:00`; start/end
@@ -96,6 +98,7 @@ offsets were not observed in the corpus. Supporting them needs an explicit
 policy; see [decisions](target-behavior.md#decisions).
 
 <a id="COMP-IMPORT"></a>
+
 ## COMP-IMPORT: current import and failure boundaries
 
 **Verified current behavior.** Basic historical loading and the 13-column
@@ -138,26 +141,28 @@ valid wind vocabulary, numeric types, zero-sum scores, cumulative totals,
 rank correctness, end-standings agreement or timestamp validity.
 
 <a id="COMP-MATRIX"></a>
+
 ## COMP-MATRIX: compatibility matrix
 
-| Input | Current analyzer | Required replacement / recommendation |
-| --- | --- | --- |
-| Observed 3-sheet, 11-column historical `.xlsx` | All 34 loaded in local verification | Required support, preserving saved values and files |
-| Current 3-sheet, 13-column export | Reproduced transformation failure | Required support; map the common 11 fields and the two timing fields |
-| Same columns, wrong header labels | Current positional renaming can accept them | Recommend explicit header validation with actionable errors |
-| Required named sheets reordered | Current positional reading can misinterpret/fail | Recommend name-based import; export still preserves canonical order |
-| Missing sheet / unreadable file | Read failure recorded; other readable files can proceed | Recommend per-file causes and partial-success summary |
-| Wrong number of columns / malformed transformation | Can abort entire analysis | Recommend file-level validation and isolation |
-| Old binary `.xls` / unrelated `*.xls*` | Can be discovered, but OOXML reader can fail | No required binary `.xls` support; report unsupported format |
-| Empty folder or no valid files | No-valid-files error, no loading popup | Recommend explicit report including rejected files |
-| Duplicate names/IDs or conflicting rows | No validation; collapse or join multiplication possible | Recommend rejection/reporting, never silent merging |
-| Native dates / timezone-naive values | Not established by corpus checks | Unresolved policy; do not guess an instant |
+| Input                                              | Current analyzer                                        | Required replacement / recommendation                                |
+| -------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------- |
+| Observed 3-sheet, 11-column historical `.xlsx`     | All 34 loaded in local verification                     | Required support, preserving saved values and files                  |
+| Current 3-sheet, 13-column export                  | Reproduced transformation failure                       | Required support; map the common 11 fields and the two timing fields |
+| Same columns, wrong header labels                  | Current positional renaming can accept them             | Recommend explicit header validation with actionable errors          |
+| Required named sheets reordered                    | Current positional reading can misinterpret/fail        | Recommend name-based import; export still preserves canonical order  |
+| Missing sheet / unreadable file                    | Read failure recorded; other readable files can proceed | Recommend per-file causes and partial-success summary                |
+| Wrong number of columns / malformed transformation | Can abort entire analysis                               | Recommend file-level validation and isolation                        |
+| Old binary `.xls` / unrelated `*.xls*`             | Can be discovered, but OOXML reader can fail            | No required binary `.xls` support; report unsupported format         |
+| Empty folder or no valid files                     | No-valid-files error, no loading popup                  | Recommend explicit report including rejected files                   |
+| Duplicate names/IDs or conflicting rows            | No validation; collapse or join multiplication possible | Recommend rejection/reporting, never silent merging                  |
+| Native dates / timezone-naive values               | Not established by corpus checks                        | Unresolved policy; do not guess an instant                           |
 
 13-column support and historical preservation are approved scope requirements.
 Other new recovery/acceptance policies in this table are recommendations, not
 claims about the current app.
 
 <a id="COMP-EXPORT"></a>
+
 ## COMP-EXPORT: compatible replacement export
 
 **Required preserved behavior**, with the import correction specified above.
@@ -203,3 +208,29 @@ For a mixed folder, continue with valid files and report omissions. If all
 files fail, provide the causes without generating a misleading empty dashboard.
 The response policy for inconsistent-but-readable history remains a product
 decision; strict rejection is the recommendation.
+
+### Desktop migration adapter
+
+The replacement adapter in
+[`desktop/src/main/services/excel-workbooks.ts`](../desktop/src/main/services/excel-workbooks.ts)
+implements strict whole-file validation for named sheets in any order and both
+11- and 13-column `Runden` layouts. It reports each candidate as loaded,
+rejected, or unsupported; rejected workbook records are never partially
+returned. Issues include the file and, when available, the sheet, row, field,
+reason, and corrective action. Lock files and non-`.xlsx` candidates are
+reported as unsupported.
+
+Saved score formulas, transfers, running totals, ranks, player identities,
+standings, progression, and available timestamps are checked before a file is
+accepted. Historical scores are checked without applying the current live-entry
+limit of 999,999,999. Numeric cells must still be exactly representable by
+JavaScript's integer cell reader; values outside that technical range are
+rejected rather than silently rounded.
+
+New exports use canonical sheet and header order with all 13 round fields.
+Filename paths are rejected, `.xlsx` is added only when absent, and publication
+uses a same-folder temporary file plus a no-overwrite hard link. A cleanup
+failure after publication is returned as a warning alongside the successful
+destination path, so callers do not mistake an already-written workbook for a
+failed save. Import/export work runs through the Electron utility process; the
+renderer is not given filesystem access.

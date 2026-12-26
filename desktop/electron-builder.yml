@@ -1,0 +1,20 @@
+appId: de.myjongg.desktop
+productName: MyJongg
+directories:
+  output: release
+files:
+  - out/**/*
+  - package.json
+win:
+  icon: ../assets/icon.ico
+  target:
+    - nsis
+    - portable
+linux:
+  category: Game
+  syncDesktopName: true
+  target:
+    - AppImage
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
