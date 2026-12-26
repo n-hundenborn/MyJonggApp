@@ -1,0 +1,45 @@
+name: Desktop
+
+on:
+  push:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop.yml'
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop.yml'
+  workflow_dispatch:
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: desktop/.nvmrc
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci --prefix desktop
+      - run: npm --prefix desktop run typecheck
+      - run: npm --prefix desktop run lint
+      - run: npm --prefix desktop test
+      - run: npm --prefix desktop run build
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a npm --prefix desktop run test:e2e
+      - if: runner.os == 'Windows'
+        run: npm --prefix desktop run test:e2e
+      - if: runner.os == 'Windows'
+        run: npm --prefix desktop run package:win
+      - if: runner.os == 'Linux'
+        run: npm --prefix desktop run package:linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: desktop/release/*
+          if-no-files-found: warn

@@ -53,8 +53,7 @@ def prepare_round_data(
     ]].copy()
 
     # 2. Create Spiel-Metadaten (Game-level)
-    # Handle both old files (without spielstart/spielende) and new files (with them)
-    expected_columns = [
+    df_games.columns = [
         'spiel_index',
         'wind_des_spiels',
         'gewinner_wind',
@@ -67,24 +66,16 @@ def prepare_round_data(
         'punktestand',
         'rang'
     ]
-    
-    # Check if timing columns exist (new format)
-    if len(df_games.columns) > 11:
-        expected_columns.extend(['spielstart', 'spielende'])
-    
-    df_games.columns = expected_columns
-    
-    # Add timing columns as None if they don't exist (old format compatibility)
-    if 'spielstart' not in df_games.columns:
-        df_games['spielstart'] = None
-    if 'spielende' not in df_games.columns:
-        df_games['spielende'] = None
 
     # Extract unique game metadata (one row per game)
     df_games_meta = df_games[[
-        'spiel_index', 'wind_des_spiels', 'gewinner_wind', 'spielstart', 'spielende'
+        'spiel_index', 'wind_des_spiels', 'gewinner_wind'
     ]].drop_duplicates().copy()
     df_games_meta['runden_id'] = file_hash
+
+    # Add timestamps from metadata
+    df_games_meta['spielstart'] = df_meta.at[0, 'rundenstart']
+    df_games_meta['spielende'] = df_meta.at[0, 'rundenende']
 
     # Reorder columns
     df_games_meta = df_games_meta[[

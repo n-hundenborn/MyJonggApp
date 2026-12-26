@@ -47,3 +47,14 @@ cython_debug/
 
 # Windows specific files
 Thumbs.db
+
+# Mahjong specific files
+spiele/
+experiment/
+
+# Electron desktop application
+desktop/node_modules/
+desktop/out/
+desktop/release/
+desktop/playwright-report/
+desktop/test-results/
